@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>貸款月付金試算工具</title>
+  <link rel="preconnect" href="https://fonts.gstatic.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{--bg:#f6f8fb;--card:#ffffff;--accent:#0ea5a4;--muted:#6b7280;--glass:rgba(14,165,164,0.08);font-family:'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans TC', 'Helvetica Neue', Arial;}
+    *{box-sizing:border-box} body{margin:0;background:linear-gradient(180deg,var(--bg),#eef2f7);min-height:100vh;padding:32px;color:#0f172a} .container{max-width:980px;margin:0 auto} .card{background:var(--card);border-radius:12px;padding:20px;box-shadow:0 6px 20px rgba(8,15,30,0.06);} h1{margin:0 0 8px;font-size:20px} p.lead{margin:0 0 18px;color:var(--muted)} .grid{display:grid;grid-template-columns:1fr 300px;gap:18px} .form-row{display:flex;gap:8px;margin-bottom:12px;align-items:center} label{min-width:110px;color:var(--muted);font-size:14px} input[type="number"], input[type="range"], select{flex:1;padding:10px;border-radius:8px;border:1px solid #e6e9ef;font-size:15px} .controls{display:flex;gap:10px;align-items:center} button{background:var(--accent);color:white;border:none;padding:10px 14px;border-radius:8px;font-weight:600;cursor:pointer} button.secondary{background:#eef2f7;color:#064e47} .result{background:var(--glass);border-radius:10px;padding:14px;margin-bottom:10px} .result .big{font-size:22px;font-weight:700} .meta{color:var(--muted);font-size:13px} .small{font-size:13px;color:var(--muted)} canvas{background:white;border-radius:8px;padding:8px;height:180px !important} .footer-note{font-size:13px;color:var(--muted);margin-top:8px} @media (max-width:900px){.grid{grid-template-columns:1fr;}.card{padding:16px}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>貸款月付金試算工具</h1>
+      <p class="lead">輸入貸款金額、年利率、期數（月數），按「開始試算」可即時得到每月應繳金額與總還款、總利息；並可檢視利率變動或不同期數下的月付金變化情形。</p>
+
+      <div class="grid">
+        <div>
+          <div style="margin-bottom:12px">
+            <div class="form-row"><label for="amount">貸款金額</label><input id="amount" type="number" min="0" step="1000" value="1000000"></div>
+            <div class="form-row"><label for="rate">年利率（%）</label><input id="rate" type="number" min="0" step="0.01" value="2.5"></div>
+            <div class="form-row"><label for="months">期數（期，月）</label><input id="months" type="number" min="1" step="1" value="60"></div>
+            <div class="form-row">
+              <label>進階顯示</label>
+              <div class="controls">
+                <label class="small" style="margin:0"><input id="showDecimals" type="checkbox" checked> 顯示兩位小數</label>
+                <label class="small" style="margin:0"><input id="showTotals" type="checkbox" checked> 顯示總還款/總利息</label>
+              </div>
+            </div>
+            <div style="display:flex;gap:10px;margin-top:10px">
+              <button id="calcBtn">開始試算</button>
+              <button id="resetBtn" class="secondary" type="button">重設範例值</button>
+            </div>
+          </div>
+
+          <div class="result" id="results">
+            <div>每月應付金額</div>
+            <div class="big" id="monthly">NT$ 0</div>
+            <div class="meta" id="monthly-meta">（含本金＋利息）</div>
+
+            <div style="margin-top:10px" id="totals-wrap">
+              <div class="small">總還款金額：<span id="total">NT$ 0</span></div>
+              <div class="small">總利息支出：<span id="interest">NT$ 0</span></div>
+            </div>
+          </div>
+
+          <div style="margin-top:10px">
+            <details>
+              <summary style="cursor:pointer">計算公式（點我展開）</summary>
+              <div style="margin-top:8px" class="small">
+                <div>月付金 = 本金 × [月利率 × (1 + 月利率)^期數] ÷ [(1 + 月利率)^期數 - 1]</div>
+                <div>其中 月利率 = 年利率 ÷ 12</div>
+                <div style="margin-top:6px">備註：若年利率為 0（零利率），月付金就是本金 ÷ 期數。</div>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <div>
+          <div class="card" style="padding:12px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+              <strong>利率敏感度 / 期數比較</strong>
+              <select id="termPreset">
+                <option value="60">60 期 (5 年)</option>
+                <option value="120">120 期 (10 年)</option>
+                <option value="180">180 期 (15 年)</option>
+                <option value="240">240 期 (20 年)</option>
+                <option value="360">360 期 (30 年)</option>
+              </select>
+            </div>
+            <canvas id="chart" width="300" height="180"></canvas>
+            <div class="footer-note">圖表顯示不同年利率下的每月應付金額；可改變年利率、期數或貸款金額後按「開始試算」更新。</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    function calcMonthlyPayment(principal, annualRatePercent, months) {
+      const P = Number(principal);
+      const r = Number(annualRatePercent)/100/12;
+      const n = Number(months);
+      if (n <= 0) return 0;
+      if (r === 0) return P / n;
+      const numerator = r*Math.pow(1+r,n);
+      const denominator = Math.pow(1+r,n)-1;
+      return P*(numerator/denominator);
+    }
+
+    const amountEl=document.getElementById('amount');
+    const rateEl=document.getElementById('rate');
+    const monthsEl=document.getElementById('months');
+    const calcBtn=document.getElementById('calcBtn');
+    const resetBtn=document.getElementById('resetBtn');
+    const monthlyEl=document.getElementById('monthly');
+    const monthlyMeta=document.getElementById('monthly-meta');
+    const totalEl=document.getElementById('total');
+    const interestEl=document.getElementById('interest');
+    const showDecimalsEl=document.getElementById('showDecimals');
+    const showTotalsEl=document.getElementById('showTotals');
+    const totalsWrap=document.getElementById('totals-wrap');
+    const termPreset=document.getElementById('termPreset');
+
+    const ctx=document.getElementById('chart').getContext('2d');
+    let chart=new Chart(ctx,{type:'line',data:{labels:[],datasets:[{label:'每月應付金額 (NT$)',data:[],fill:false,tension:0.2,borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,scales:{x:{title:{display:true,text:'年利率 (%)'}},y:{title:{display:true,text:'每月應付金額 (NT$)'}}},plugins:{legend:{display:false}}}});
+
+    function formatCurrency(v,decimals){
+      const num=Number(v)||0;
+      if(decimals===0) return 'NT$ '+Math.round(num).toLocaleString();
+      return 'NT$ '+num.toLocaleString(undefined,{minimumFractionDigits:decimals,maximumFractionDigits:decimals});
+    }
+
+    function updateResults(){
+      const principal=Number(amountEl.value)||0;
+      const annualRate=Number(rateEl.value)||0;
+      const months=Number(monthsEl.value)||0;
+      const decimals=showDecimalsEl.checked?2:0;
+      const monthly=calcMonthlyPayment(principal,annualRate,months);
+      monthlyEl.textContent=formatCurrency(monthly,decimals);
+
+      if(showTotalsEl.checked){
+        const totalRepayment=monthly*months;
+        const totalInterest=totalRepayment-principal;
+        totalEl.textContent=formatCurrency(totalRepayment,decimals);
+        interestEl.textContent=formatCurrency(totalInterest,decimals);
+        totalsWrap.style.display='';
+      }else{totalsWrap.style.display='none';}
+
+      monthlyMeta.textContent=`(本金 ${formatCurrency(principal,0)}，年利率 ${annualRate}% ，期數 ${months} 期)`;
+      updateChart(principal,months,annualRate);
+    }
+
+    function updateChart(principal,months,centerRate){
+      const center=Number(centerRate)||0;
+      const start=Math.max(0,center-2.0);
+      const end=center+2.0;
+      const steps=21;
+      const labels=[];
+      const data=[];
+      for(let i=0;i<steps;i++){
+        const r=start+(i*(end-start)/(steps-1));
+        labels.push(r.toFixed(2));
+        data.push(Math.round(calcMonthlyPayment(principal,r,months)*100)/100);
+      }
+      chart.data.labels=labels;
+      chart.data.datasets[0].data=data;
+      chart.update();
+    }
+
+    calcBtn.addEventListener('click',()=>{updateResults();});
+    resetBtn.addEventListener('click',()=>{amountEl.value=1000000;rateEl.value=2.5;monthsEl.value=60;showDecimalsEl.checked=true;showTotalsEl.checked=true;termPreset.value=60;updateResults();});
+    termPreset.addEventListener('change',()=>{monthsEl.value=termPreset.value;updateResults();});
+    [amountEl,rateEl,monthsEl].forEach(el=>{el.addEventListener('keydown',(e)=>{if(e.key==='Enter')updateResults();});});
+    updateResults();
+  </script>
+</body>
+</html>
